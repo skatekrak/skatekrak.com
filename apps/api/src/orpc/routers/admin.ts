@@ -300,6 +300,29 @@ export const updateUser = os.admin.users.update
     });
 
 // ============================================================================
+// admin.users.resendVerificationEmail — Send a new verification link to an unverified user
+// ============================================================================
+
+export const resendVerificationEmail = os.admin.users.resendVerificationEmail
+    .use(authed)
+    .use(admin)
+    .handler(async ({ context, input }) => {
+        const user = await context.prisma.user.findUnique({ where: { id: input.userId } });
+        if (!user?.email) {
+            throw new ORPCError('NOT_FOUND', { message: 'User or email not found' });
+        }
+        if (user.emailVerified) {
+            throw new ORPCError('BAD_REQUEST', { message: 'Email already verified' });
+        }
+
+        // Called without headers on purpose: with the admin's session BetterAuth rejects any email but the admin's own.
+        // shortcut: web URL hardcoded, move to env if the web app ever changes domain.
+        await context.auth.api.sendVerificationEmail({
+            body: { email: user.email, callbackURL: 'https://skatekrak.com' },
+        });
+    });
+
+// ============================================================================
 // admin.overview — Aggregate platform counts
 // ============================================================================
 

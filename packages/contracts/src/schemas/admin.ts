@@ -142,6 +142,10 @@ export const createProfileInput = z.object({
 
 export const createProfileOutput = AdminProfileSchema;
 
+export const resendVerificationEmailInput = z.object({
+    userId: z.string(),
+});
+
 // ============================================================================
 // Update user
 // ============================================================================

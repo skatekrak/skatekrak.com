@@ -8,6 +8,7 @@ import {
     getUserByUsernameOutput,
     createProfileInput,
     createProfileOutput,
+    resendVerificationEmailInput,
     updateUserInput,
     updateUserOutput,
     adminOverviewOutput,
@@ -137,6 +138,7 @@ export const contract = {
             getByUsername: oc.input(getUserByUsernameInput).output(getUserByUsernameOutput),
             createProfile: oc.input(createProfileInput).output(createProfileOutput),
             update: oc.input(updateUserInput).output(updateUserOutput),
+            resendVerificationEmail: oc.input(resendVerificationEmailInput),
         },
         spots: {
             list: oc.input(adminListSpotsInput).output(adminListSpotsOutput),

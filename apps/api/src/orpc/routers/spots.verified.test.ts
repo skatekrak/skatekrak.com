@@ -1,6 +1,7 @@
 import { createRouterClient } from '@orpc/server';
 import { expect, test } from 'bun:test';
 
+import type { Auth } from '@krak/auth';
 import type { PrismaClient } from '@krak/prisma';
 import { Types } from '@krak/types';
 
@@ -22,6 +23,7 @@ function client(emailVerified: boolean) {
                 headers: new Headers(),
                 prisma: {} as PrismaClient,
                 session: { user: { id: 'user', emailVerified } } as AuthSession,
+                auth: {} as Auth,
             },
         },
     );

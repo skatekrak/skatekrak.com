@@ -2,6 +2,7 @@ import { call } from '@orpc/server';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { expect, test } from 'bun:test';
 
+import type { Auth } from '@krak/auth';
 import { createId, Prisma, PrismaClient } from '@krak/prisma';
 
 import { listInBounds } from './spots.list-in-bounds';
@@ -76,7 +77,14 @@ test.skipIf(!process.env.TEST_DATABASE_URL)('selects valid covers and limits med
                         offset: 0,
                         limit: 20,
                     },
-                    { context: { prisma: tx as PrismaClient, headers: new Headers(), session: null } },
+                    {
+                        context: {
+                            prisma: tx as PrismaClient,
+                            headers: new Headers(),
+                            session: null,
+                            auth: {} as Auth,
+                        },
+                    },
                 );
 
                 expect(result.find(({ spot }) => spot.id === spotIds[0])?.mediaThumbnail?.id).toBe(photoId);

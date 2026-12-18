@@ -1,6 +1,7 @@
 import { createRouterClient } from '@orpc/server';
 import { afterEach, expect, mock, spyOn, test } from 'bun:test';
 
+import type { Auth } from '@krak/auth';
 import { Prisma, type PrismaClient } from '@krak/prisma';
 
 import { type AuthSession } from '../base';
@@ -63,6 +64,7 @@ function client(role?: 'ADMIN' | 'USER') {
                 headers: new Headers(),
                 prisma: prisma as unknown as PrismaClient,
                 session: role ? ({ user: { role } } as AuthSession) : null,
+                auth: {} as Auth,
             },
         },
     );

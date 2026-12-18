@@ -7,4 +7,4 @@ const apiUrl =
 
 const authClient = createClient(apiUrl);
 
-export const { signIn, signOut, useSession } = authClient;
+export const { signIn, signOut, useSession, admin: authAdmin } = authClient;

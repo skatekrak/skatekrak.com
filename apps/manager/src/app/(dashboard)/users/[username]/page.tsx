@@ -47,6 +47,7 @@ import {
 } from '@krak/ui';
 
 import { SiteHeader } from '@/components/site-header';
+import { authAdmin } from '@/lib/auth';
 import { client, orpc } from '@/lib/orpc';
 
 type UserDetailOutput = ContractOutputs['admin']['users']['getByUsername'];
@@ -427,6 +428,115 @@ function UserInfoCard({ user, username }: { user: UserDetailOutput['user']; user
     );
 }
 
+// better-auth client returns { data, error } instead of throwing; unwrap so react-query sees failures
+async function unwrap<T>(promise: Promise<{ data: T; error: { message?: string } | null }>) {
+    const { data, error } = await promise;
+    if (error) throw new Error(error.message || 'Request failed');
+    return data;
+}
+
+function UserActionsCard({ user, username }: { user: UserDetailOutput['user']; username: string }) {
+    const [confirm, setConfirm] = useState<'block' | 'delete' | null>(null);
+    const [banReason, setBanReason] = useState('');
+    const queryClient = useQueryClient();
+    const router = useRouter();
+
+    const refresh = () =>
+        queryClient.invalidateQueries({
+            queryKey: orpc.admin.users.getByUsername.queryOptions({ input: { username } }).queryKey,
+        });
+
+    const toggleBan = useMutation({
+        mutationFn: () =>
+            unwrap(
+                user.banned
+                    ? authAdmin.unbanUser({ userId: user.id })
+                    : authAdmin.banUser({ userId: user.id, banReason: banReason || undefined }),
+            ),
+        onSuccess: refresh,
+    });
+    const verify = useMutation({
+        mutationFn: () => unwrap(authAdmin.updateUser({ userId: user.id, data: { emailVerified: true } })),
+        onSuccess: refresh,
+    });
+    const resend = useMutation({
+        mutationFn: () => client.admin.users.resendVerificationEmail({ userId: user.id }),
+    });
+    const remove = useMutation({
+        mutationFn: () => unwrap(authAdmin.removeUser({ userId: user.id })),
+        onSuccess: () => router.push('/users'),
+    });
+
+    const error = toggleBan.error || verify.error || resend.error || remove.error;
+    const canVerify = !!user.email && !user.emailVerified;
+
+    return (
+        <Card>
+            <CardHeader>
+                <CardTitle>Actions</CardTitle>
+            </CardHeader>
+            <CardContent className="grid gap-4">
+                <div className="flex flex-wrap gap-2">
+                    {canVerify && (
+                        <>
+                            <Button variant="outline" onClick={() => resend.mutate()} disabled={resend.isPending}>
+                                {resend.isSuccess ? 'Verification email sent' : 'Resend verification email'}
+                            </Button>
+                            <Button variant="outline" onClick={() => verify.mutate()} disabled={verify.isPending}>
+                                Verify account
+                            </Button>
+                        </>
+                    )}
+                    {user.banned ? (
+                        <Button variant="outline" onClick={() => toggleBan.mutate()} disabled={toggleBan.isPending}>
+                            Unblock account
+                        </Button>
+                    ) : (
+                        <Button variant="outline" onClick={() => setConfirm('block')}>
+                            Block account
+                        </Button>
+                    )}
+                    <Button variant="destructive" onClick={() => setConfirm('delete')}>
+                        Delete account
+                    </Button>
+                </div>
+                {error && <p className="text-sm text-destructive">{error.message}</p>}
+            </CardContent>
+
+            <AlertDialog open={confirm !== null} onOpenChange={(open) => !open && setConfirm(null)}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>
+                            {confirm === 'block' ? 'Block' : 'Delete'} @{user.username}?
+                        </AlertDialogTitle>
+                        <AlertDialogDescription>
+                            {confirm === 'block'
+                                ? 'The user will be signed out everywhere and will not be able to sign in again until unblocked.'
+                                : 'This permanently deletes the account and its profile. Users who still own spots, media, clips, comments or likes cannot be deleted: block them instead.'}
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    {confirm === 'block' && (
+                        <Input
+                            placeholder="Reason (optional)"
+                            value={banReason}
+                            onChange={(e) => setBanReason(e.target.value)}
+                        />
+                    )}
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                        <AlertDialogAction
+                            className={confirm === 'delete' ? 'bg-destructive text-white hover:bg-destructive/90' : ''}
+                            onClick={() => (confirm === 'block' ? toggleBan.mutate() : remove.mutate())}
+                        >
+                            {confirm === 'block' ? 'Block' : 'Delete'}
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
+        </Card>
+    );
+}
+
 function AccountsCard({ accounts }: { accounts: UserDetailOutput['accounts'] }) {
     return (
         <Card>
@@ -713,6 +823,7 @@ export default function UserDetailPage({ params }: { params: Promise<{ username:
                         <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
                             <div className="flex flex-col gap-6">
                                 <UserInfoCard user={data.user} username={username} />
+                                <UserActionsCard user={data.user} username={username} />
                                 <AccountsCard accounts={data.accounts} />
                             </div>
                             <div>

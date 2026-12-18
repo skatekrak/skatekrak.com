@@ -113,6 +113,7 @@ const app = new Elysia()
                     headers: request.headers,
                     prisma,
                     session,
+                    auth,
                 },
             });
 

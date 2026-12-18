@@ -4,6 +4,7 @@ import {
     getUserByUsername,
     createProfile,
     updateUser,
+    resendVerificationEmail,
     overview,
     listSpots,
     updateSpotGeneralInfo,
@@ -99,6 +100,7 @@ export const router = os.router({
             getByUsername: getUserByUsername,
             createProfile,
             update: updateUser,
+            resendVerificationEmail,
         },
         spots: {
             list: listSpots,
