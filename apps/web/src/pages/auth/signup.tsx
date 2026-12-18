@@ -1,5 +1,6 @@
 import { Formik, Field, FormikHelpers } from 'formik';
 import { NextPage } from 'next';
+import { useRouter } from 'next/router';
 import { isEmpty, first, shake } from 'radash';
 import { useState } from 'react';
 import * as Yup from 'yup';
@@ -34,6 +35,7 @@ const SignupFormSchema = Yup.object().shape({
 });
 
 const Signup: NextPage = () => {
+    const router = useRouter();
     const [sentTo, setSentTo] = useState<string | null>(null);
 
     const onSubmit = async (values: SignupFormValues, helpers: FormikHelpers<SignupFormValues>) => {
@@ -65,11 +67,15 @@ const Signup: NextPage = () => {
                     <div className="w-full max-w-[20rem] flex flex-col mx-auto text-center">
                         <IconLike className="w-12 mx-auto mb-8 fill-[#a738ff]" />
                         <Typography component="condensedHeading5" className="mb-4">
-                            Check your inbox
+                            Welcome to the family
                         </Typography>
-                        <Typography component="body1" className="text-onDark-mediumEmphasis">
-                            We sent a confirmation link to {sentTo}. Click it to verify your email.
+                        <Typography component="body1" className="mb-8 text-onDark-mediumEmphasis">
+                            You can start exploring right away. We sent a confirmation link to {sentTo}: verify your
+                            email to add spots, media or clips.
                         </Typography>
+                        <ButtonPrimary onClick={() => router.push('/')} fullWidth>
+                            Continue to the map
+                        </ButtonPrimary>
                     </div>
                 </div>
             </Layout>
