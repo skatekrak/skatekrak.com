@@ -2,6 +2,7 @@ import { betterAuth } from 'better-auth';
 import { prismaAdapter } from 'better-auth/adapters/prisma';
 import { APIError } from 'better-auth/api';
 import { admin, username } from 'better-auth/plugins';
+import { adminAc, userAc } from 'better-auth/plugins/admin/access';
 
 import type { PrismaClient } from '@krak/prisma';
 
@@ -79,6 +80,8 @@ export const createAuth = (prisma: PrismaClient, options?: CreateAuthOptions) =>
             admin({
                 defaultRole: 'USER',
                 adminRoles: ['ADMIN'],
+                // Our roles are uppercase; the plugin's default access map only knows lowercase 'admin'/'user'
+                roles: { ADMIN: adminAc, MODERATOR: userAc, USER: userAc },
             }),
         ],
     });
