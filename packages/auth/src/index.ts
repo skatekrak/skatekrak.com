@@ -1,8 +1,11 @@
 import { betterAuth } from 'better-auth';
 import { prismaAdapter } from 'better-auth/adapters/prisma';
+import { APIError } from 'better-auth/api';
 import { admin, username } from 'better-auth/plugins';
 
 import type { PrismaClient } from '@krak/prisma';
+
+import { isDisposableEmail } from './disposableEmail';
 
 type SendAuthEmailData = {
     user: { email: string; name: string };
@@ -26,6 +29,13 @@ export const createAuth = (prisma: PrismaClient, options?: CreateAuthOptions) =>
         databaseHooks: {
             user: {
                 create: {
+                    async before(user) {
+                        if (isDisposableEmail(user.email)) {
+                            throw new APIError('BAD_REQUEST', {
+                                message: 'Disposable email addresses are not allowed, please use your real email',
+                            });
+                        }
+                    },
                     async after(user) {
                         await prisma.profile.create({
                             data: {
