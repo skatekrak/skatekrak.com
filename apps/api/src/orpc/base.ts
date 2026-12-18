@@ -44,6 +44,22 @@ export const authed = os.middleware(async ({ context, next }) => {
 });
 
 /**
+ * Requires the authenticated user to have verified their email. Used to gate resource creation.
+ * Must be chained after `authed` (requires `context.session` to be non-null).
+ */
+export const verified = os.middleware(async ({ context, next }) => {
+    if (!context.session) {
+        throw new ORPCError('UNAUTHORIZED', { message: 'Not authenticated' });
+    }
+
+    if (!context.session.user.emailVerified) {
+        throw new ORPCError('FORBIDDEN', { message: 'Email not verified' });
+    }
+
+    return next();
+});
+
+/**
  * Requires the authenticated user to have an ADMIN role.
  * Must be chained after `authed` (requires `context.session` to be non-null).
  */

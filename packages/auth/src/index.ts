@@ -4,7 +4,7 @@ import { admin, username } from 'better-auth/plugins';
 
 import type { PrismaClient } from '@krak/prisma';
 
-type SendResetPasswordData = {
+type SendAuthEmailData = {
     user: { email: string; name: string };
     url: string;
     token: string;
@@ -12,7 +12,8 @@ type SendResetPasswordData = {
 
 type CreateAuthOptions = {
     baseURL?: string;
-    sendResetPassword?: (data: SendResetPasswordData, request?: Request) => Promise<void>;
+    sendResetPassword?: (data: SendAuthEmailData, request?: Request) => Promise<void>;
+    sendVerificationEmail?: (data: SendAuthEmailData, request?: Request) => Promise<void>;
 };
 
 export const createAuth = (prisma: PrismaClient, options?: CreateAuthOptions) =>
@@ -42,6 +43,12 @@ export const createAuth = (prisma: PrismaClient, options?: CreateAuthOptions) =>
                 hash: (password) => Bun.password.hash(password, 'bcrypt'),
                 verify: ({ password, hash: storedHash }) => Bun.password.verify(password, storedHash, 'bcrypt'),
             },
+        },
+        emailVerification: {
+            sendVerificationEmail: options?.sendVerificationEmail,
+            sendOnSignUp: true,
+            autoSignInAfterVerification: true,
+            expiresIn: 60 * 60 * 24,
         },
         user: {
             modelName: 'User',

@@ -1,7 +1,7 @@
 import { Formik, Field, FormikHelpers } from 'formik';
 import { NextPage } from 'next';
-import { useRouter } from 'next/router';
 import { isEmpty, first, shake } from 'radash';
+import { useState } from 'react';
 import * as Yup from 'yup';
 
 import Layout from '@/components/Layout';
@@ -34,7 +34,7 @@ const SignupFormSchema = Yup.object().shape({
 });
 
 const Signup: NextPage = () => {
-    const router = useRouter();
+    const [sentTo, setSentTo] = useState<string | null>(null);
 
     const onSubmit = async (values: SignupFormValues, helpers: FormikHelpers<SignupFormValues>) => {
         if (values.password !== values.confirmPassword) {
@@ -47,14 +47,34 @@ const Signup: NextPage = () => {
             email: values.email,
             password: values.password,
             name: values.username,
+            // The emailed link hits the API, which redirects back here once verified
+            callbackURL: window.location.origin,
         });
 
         if (error) {
             helpers.setFieldError('username', error.message ?? 'Signup failed');
         } else {
-            router.push('/auth/subscribe');
+            setSentTo(values.email);
         }
     };
+
+    if (sentTo) {
+        return (
+            <Layout>
+                <div className="grow flex flex-col w-full py-8 text-onDark-highEmphasis bg-tertiary-dark">
+                    <div className="w-full max-w-[20rem] flex flex-col mx-auto text-center">
+                        <IconLike className="w-12 mx-auto mb-8 fill-[#a738ff]" />
+                        <Typography component="condensedHeading5" className="mb-4">
+                            Check your inbox
+                        </Typography>
+                        <Typography component="body1" className="text-onDark-mediumEmphasis">
+                            We sent a confirmation link to {sentTo}. Click it to verify your email.
+                        </Typography>
+                    </div>
+                </div>
+            </Layout>
+        );
+    }
 
     return (
         <Layout>

@@ -43,6 +43,18 @@ const auth = createAuth(prisma, {
                 'If you did not request this, please ignore this email and your password will remain unchanged.',
         });
     },
+    sendVerificationEmail: async ({ user, url }) => {
+        sendEmail({
+            from: `"${env.MAIL_FROM_NAME}" <${env.MAIL_FROM_EMAIL}>`,
+            to: user.email,
+            subject: 'Confirm your Krak account',
+            html:
+                'Welcome to Krak! Please confirm your email address by clicking on the following link, or paste this into your browser:<br/><br/>' +
+                `<a href="${url}">${url}</a><br/><br/>` +
+                'Be aware that the link is only active for <strong>24 hours</strong><br/><br/>' +
+                'If you did not create an account, please ignore this email.',
+        }).catch((error) => console.error(error));
+    },
 });
 
 const handler = new RPCHandler(router, {

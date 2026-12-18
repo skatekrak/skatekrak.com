@@ -10,7 +10,7 @@ import { getSpotBoundsWhere } from '../../helpers/map-bounds';
 import { spotIndex } from '../../helpers/meilisearch';
 import { buildStat } from '../../helpers/stats';
 import { getVideoInformation } from '../../helpers/videos';
-import { os, authed, loadProfile, loadSpot } from '../base';
+import { os, authed, loadProfile, loadSpot, verified } from '../base';
 import { type SpotWithAddedBy, formatPrismaSpot, formatPrismaMedia, formatPrismaClip, formatStat } from '../formatters';
 
 export { listInBounds } from './spots.list-in-bounds';
@@ -53,6 +53,7 @@ function spotsToGeoJSON(spots: SpotWithAddedBy[]): SpotGeoJSON[] {
 
 export const createSpot = os.spots.create
     .use(authed)
+    .use(verified)
     .use(loadProfile)
     .handler(async ({ context, input }) => {
         const { profile } = context;
@@ -268,6 +269,7 @@ export const reverseGeocodeSpot = os.spots.reverseGeocode.handler(async ({ input
 
 export const addClipToSpot = os.spots.addClipToSpot
     .use(authed)
+    .use(verified)
     .use(loadProfile)
     .use(loadSpot)
     .handler(async ({ context, input }) => {

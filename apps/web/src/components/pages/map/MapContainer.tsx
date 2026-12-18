@@ -126,6 +126,8 @@ const MapContainer = () => {
     const onToggleSpotCreation = () => {
         if (session.data == null) {
             router.push('/auth/login');
+        } else if (!session.data.user.emailVerified) {
+            router.push('/auth/verify-email');
         } else {
             setSpotID(null);
             setModalVisible(null);

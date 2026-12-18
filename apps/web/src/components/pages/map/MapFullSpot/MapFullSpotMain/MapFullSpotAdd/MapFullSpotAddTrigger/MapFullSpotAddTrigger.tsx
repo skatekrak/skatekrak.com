@@ -21,23 +21,20 @@ const MapFullSpotAddTrigger = () => {
         selectFullSpotTab(tab);
     };
 
-    const handleAddMediaClick = (close: () => void) => {
-        if (isConnected) {
-            onTabSelect('addMedia');
-        } else {
+    const handleAddClick = (tab: FullSpotTab, close: () => void) => {
+        if (!isConnected) {
             router.push('/auth/login');
+        } else if (!sessionData.user.emailVerified) {
+            router.push('/auth/verify-email');
+        } else {
+            onTabSelect(tab);
         }
         close();
     };
 
-    const handleAddClipClick = (close: () => void) => {
-        if (isConnected) {
-            onTabSelect('addClip');
-        } else {
-            router.push('/auth/login');
-        }
-        close();
-    };
+    const handleAddMediaClick = (close: () => void) => handleAddClick('addMedia', close);
+
+    const handleAddClipClick = (close: () => void) => handleAddClick('addClip', close);
 
     return (
         <MapFullSpotAddTriggerTooltip

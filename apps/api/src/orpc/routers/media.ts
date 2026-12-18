@@ -6,7 +6,7 @@ import { extractHashtags, addHashtagIfNeeded } from '../../helpers/hashtags';
 import { getSpotBoundsWhere } from '../../helpers/map-bounds';
 import { processMediaFile } from '../../helpers/media-upload';
 import { recomputeMediasStat } from '../../helpers/stats';
-import { os, authed, loadProfile, loadSpot } from '../base';
+import { os, authed, loadProfile, loadSpot, verified } from '../base';
 import { formatPrismaMedia, formatPrismaClip } from '../formatters';
 
 // ============================================================================
@@ -185,6 +185,7 @@ export const listClipsBySpot = os.media.listClipsBySpot.handler(async ({ context
 /** Upload a media file to a spot (single-step: upload to Cloudinary + create DB record + recompute stats) */
 export const uploadToSpot = os.media.uploadToSpot
     .use(authed)
+    .use(verified)
     .use(loadProfile)
     .use(loadSpot)
     .handler(async ({ context, input }) => {
