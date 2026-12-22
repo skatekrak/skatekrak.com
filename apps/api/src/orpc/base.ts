@@ -4,6 +4,8 @@ import type { Auth } from '@krak/auth';
 import { contract } from '@krak/contracts';
 import type { PrismaClient, Profile, Spot, Session, User } from '@krak/prisma';
 
+import type { Logger } from 'pino';
+
 // ============================================================================
 // Auth session type
 // ============================================================================
@@ -19,6 +21,7 @@ export type AuthSession = {
 
 export type Context = {
     headers: Headers;
+    log: Logger;
     prisma: PrismaClient;
     session: AuthSession;
     auth: Auth;

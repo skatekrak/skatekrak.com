@@ -3,7 +3,7 @@
     "version": "1.0.0",
     "description": "Krak API",
     "scripts": {
-        "dev": "fnox exec -- bun --watch run src/index.ts --preload src/instrumentation.ts",
+        "dev": "fnox exec -- bun --watch --preload ./src/instrumentation.ts src/index.ts",
         "build": "bun build src/index.ts src/instrumentation.ts --target bun --outdir ./dist --external sharp",
         "seed:meilisearch": "fnox exec -- bun run src/scripts/seed-meilisearch.ts",
         "migrate:countries": "fnox exec -- bun run src/scripts/migrate-countries.ts"

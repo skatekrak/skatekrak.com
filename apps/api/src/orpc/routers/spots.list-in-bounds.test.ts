@@ -1,6 +1,7 @@
 import { call } from '@orpc/server';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { expect, test } from 'bun:test';
+import pino from 'pino';
 
 import type { Auth } from '@krak/auth';
 import { createId, Prisma, PrismaClient } from '@krak/prisma';
@@ -81,6 +82,7 @@ test.skipIf(!process.env.TEST_DATABASE_URL)('selects valid covers and limits med
                         context: {
                             prisma: tx as PrismaClient,
                             headers: new Headers(),
+                            log: pino({ enabled: false }),
                             session: null,
                             auth: {} as Auth,
                         },

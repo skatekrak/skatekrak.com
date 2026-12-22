@@ -8,6 +8,7 @@ import { extractHashtags, addHashtagIfNeeded } from '../../helpers/hashtags';
 import { processMediaFile } from '../../helpers/media-upload';
 import { spotIndex, mapIndex, buildMapDocument } from '../../helpers/meilisearch';
 import { buildStat, recomputeMediasStat, type Stat } from '../../helpers/stats';
+import { errorFields, logMediaChange } from '../../lib/logging';
 import { os, authed, admin } from '../base';
 import { deleteSpotRecord } from './admin.delete-spot';
 import { mergeSpotRecords } from './admin.merge';
@@ -288,6 +289,11 @@ export const updateUser = os.admin.users.update
             data,
         });
 
+        context.log.info(
+            { 'event.name': 'admin.user.updated', 'target.user.id': user.id, 'changed.fields': Object.keys(data) },
+            'Admin updated user',
+        );
+
         return {
             id: user.id,
             username: user.username,
@@ -484,7 +490,7 @@ export const updateSpotGeneralInfo = os.admin.spots.updateGeneralInfo
         });
 
         spotIndex.updateDocuments([{ objectID: spot.id, name: spot.name }]).catch((err) => {
-            console.error('Failed to update spot in Meilisearch:', err);
+            context.log.error(errorFields(err), 'Failed to update spot in Meilisearch');
         });
 
         return {
@@ -522,7 +528,7 @@ export const updateSpotLocation = os.admin.spots.updateLocation
 export const searchSpotAddresses = os.admin.spots.searchAddresses
     .use(authed)
     .use(admin)
-    .handler(async ({ input }) => {
+    .handler(async ({ context, input }) => {
         const response = await fetch('https://places.googleapis.com/v1/places:autocomplete', {
             method: 'POST',
             headers: {
@@ -534,7 +540,8 @@ export const searchSpotAddresses = os.admin.spots.searchAddresses
         });
 
         if (!response.ok) {
-            console.error('Google Places autocomplete failed:', response.status, await response.text());
+            context.log.error({ 'upstream.status': response.status }, 'Google Places autocomplete failed');
+            await response.body?.cancel();
             throw new ORPCError('INTERNAL_SERVER_ERROR', { message: 'Address search failed' });
         }
 
@@ -549,7 +556,7 @@ export const searchSpotAddresses = os.admin.spots.searchAddresses
 export const resolveSpotAddress = os.admin.spots.resolveAddress
     .use(authed)
     .use(admin)
-    .handler(async ({ input }) => {
+    .handler(async ({ context, input }) => {
         const params = new URLSearchParams({ sessionToken: input.sessionToken });
         const response = await fetch(
             `https://places.googleapis.com/v1/places/${encodeURIComponent(input.placeId)}?${params}`,
@@ -562,7 +569,8 @@ export const resolveSpotAddress = os.admin.spots.resolveAddress
         );
 
         if (!response.ok) {
-            console.error('Google Places details failed:', response.status, await response.text());
+            context.log.error({ 'upstream.status': response.status }, 'Google Places details failed');
+            await response.body?.cancel();
             throw new ORPCError('INTERNAL_SERVER_ERROR', { message: 'Address lookup failed' });
         }
 
@@ -599,7 +607,7 @@ export const mergeSpots = os.admin.spots.merge
         await context.prisma.$transaction((tx) => mergeSpotRecords(tx, { sourceSpotId, targetSpotId }));
 
         spotIndex.deleteDocument(sourceSpotId).catch((err) => {
-            console.error('Failed to delete merged spot from Meilisearch:', err);
+            context.log.error(errorFields(err), 'Failed to delete merged spot from Meilisearch');
         });
 
         return { success: true, sourceSpotId, targetSpotId };
@@ -616,7 +624,7 @@ export const deleteSpot = os.admin.spots.delete
         await context.prisma.$transaction((tx) => deleteSpotRecord(tx, { spotId: input.id }));
 
         spotIndex.deleteDocument(input.id).catch((err) => {
-            console.error('Failed to delete spot from Meilisearch:', err);
+            context.log.error(errorFields(err), 'Failed to delete spot from Meilisearch');
         });
 
         return { success: true };
@@ -741,6 +749,7 @@ export const updateMedia = os.admin.media.update
             return updated;
         });
 
+        logMediaChange(context.log, 'updated', media);
         return {
             id: media.id,
             caption: media.caption,
@@ -800,6 +809,8 @@ export const createMedia = os.admin.media.create
                     caption: true,
                     image: true,
                     releaseDate: true,
+                    addedById: true,
+                    spotId: true,
                     spot: { select: { id: true, name: true } },
                     addedBy: { select: { user: { select: { username: true } } } },
                     createdAt: true,
@@ -811,6 +822,7 @@ export const createMedia = os.admin.media.create
             return created;
         });
 
+        logMediaChange(context.log, 'created', media);
         return {
             id: media.id,
             type: media.type,
@@ -842,6 +854,7 @@ export const deleteMedia = os.admin.media.delete
             await recomputeMediasStat(tx, { spotId: existing.spotId, profileId: existing.addedById });
         });
 
+        logMediaChange(context.log, 'deleted', existing);
         return { success: true };
     });
 
@@ -986,7 +999,7 @@ export const createAdminMap = os.admin.maps.create
 
         // Index the new map in Meilisearch (fire-and-forget, don't block the response)
         mapIndex.addDocuments([buildMapDocument(map)], { primaryKey: 'id' }).catch((err) => {
-            console.error('Failed to index map in Meilisearch:', err);
+            context.log.error(errorFields(err), 'Failed to index map in Meilisearch');
         });
 
         return map;
@@ -1014,7 +1027,7 @@ export const updateAdminMap = os.admin.maps.update
 
         // Keep the Meilisearch document in sync (fire-and-forget)
         mapIndex.addDocuments([buildMapDocument(map)], { primaryKey: 'id' }).catch((err) => {
-            console.error('Failed to update map in Meilisearch:', err);
+            context.log.error(errorFields(err), 'Failed to update map in Meilisearch');
         });
 
         return map;
@@ -1060,7 +1073,7 @@ export const deleteAdminMap = os.admin.maps.delete
 
         // Remove the Meilisearch document (fire-and-forget)
         mapIndex.deleteDocument(input.id).catch((err) => {
-            console.error('Failed to delete map from Meilisearch:', err);
+            context.log.error(errorFields(err), 'Failed to delete map from Meilisearch');
         });
 
         return { success: true };

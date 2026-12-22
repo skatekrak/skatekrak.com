@@ -6,6 +6,7 @@ import { extractHashtags, addHashtagIfNeeded } from '../../helpers/hashtags';
 import { getSpotBoundsWhere } from '../../helpers/map-bounds';
 import { processMediaFile } from '../../helpers/media-upload';
 import { recomputeMediasStat } from '../../helpers/stats';
+import { logMediaChange } from '../../lib/logging';
 import { os, authed, loadProfile, loadSpot, verified } from '../base';
 import { formatPrismaMedia, formatPrismaClip } from '../formatters';
 
@@ -220,5 +221,6 @@ export const uploadToSpot = os.media.uploadToSpot
             return created;
         });
 
+        logMediaChange(context.log, 'created', media);
         return formatPrismaMedia(media);
     });

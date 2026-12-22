@@ -4,6 +4,7 @@ import { env } from './env';
 if (!env.OTEL_EXPORTER_OTLP_ENDPOINT) {
     console.log('[otel] OTEL_EXPORTER_OTLP_ENDPOINT not set — telemetry disabled');
 } else {
+    const { diag, DiagConsoleLogger, DiagLogLevel } = await import('@opentelemetry/api');
     const { NodeSDK } = await import('@opentelemetry/sdk-node');
     const { resourceFromAttributes } = await import('@opentelemetry/resources');
     const { ATTR_SERVICE_NAME } = await import('@opentelemetry/semantic-conventions');
@@ -16,42 +17,38 @@ if (!env.OTEL_EXPORTER_OTLP_ENDPOINT) {
     const { UndiciInstrumentation } = await import('@opentelemetry/instrumentation-undici');
     const { PrismaInstrumentation } = await import('@prisma/instrumentation');
 
-    const endpoint = env.OTEL_EXPORTER_OTLP_ENDPOINT;
+    const endpoint = env.OTEL_EXPORTER_OTLP_ENDPOINT.replace(/\/+$/, '');
+    // Export failures must remain visible in Docker even when the collector is down.
+    if (!process.env.OTEL_LOG_LEVEL) diag.setLogger(new DiagConsoleLogger(), DiagLogLevel.ERROR);
 
     const resource = resourceFromAttributes({
         [ATTR_SERVICE_NAME]: env.OTEL_SERVICE_NAME,
         'deployment.environment.name': env.OTEL_ENVIRONMENT,
+        'deployment.environment': env.OTEL_ENVIRONMENT, // SigNoz's Deployment Environment quick filter
     });
 
     const sdk = new NodeSDK({
         resource,
         traceExporter: new OTLPTraceExporter({ url: `${endpoint}/v1/traces` }),
-        metricReader: new PeriodicExportingMetricReader({
-            exporter: new OTLPMetricExporter({ url: `${endpoint}/v1/metrics` }),
-            exportIntervalMillis: 60_000,
-        }),
+        metricReaders: [
+            new PeriodicExportingMetricReader({
+                exporter: new OTLPMetricExporter({ url: `${endpoint}/v1/metrics` }),
+                exportIntervalMillis: 60_000,
+            }),
+        ],
         logRecordProcessors: [new BatchLogRecordProcessor(new OTLPLogExporter({ url: `${endpoint}/v1/logs` }))],
         instrumentations: [new HttpInstrumentation(), new UndiciInstrumentation(), new PrismaInstrumentation()],
     });
 
     try {
         sdk.start();
-        console.log(`[otel] Telemetry enabled → ${endpoint}`);
+        console.log('[otel] Telemetry enabled');
     } catch (err) {
         console.error('[otel] Failed to start SDK, continuing without telemetry', err);
     }
 
-    // Connectivity check — fire-and-forget, doesn't block startup
-    fetch(`${endpoint}/v1/traces`, { method: 'POST', body: '{}' })
-        .then((res) => console.log(`[otel] Collector reachable (HTTP ${res.status})`))
-        .catch((err) => console.error(`[otel] Collector unreachable at ${endpoint} —`, err.message));
-
-    // Graceful shutdown: flush pending telemetry before exit
-    const shutdown = async () => {
-        console.log('[otel] Shutting down...');
+    // Drain the API first so the last requests are included in the final batch.
+    process.once('beforeExit', async () => {
         await sdk.shutdown().catch((err) => console.error('[otel] Shutdown error', err));
-    };
-
-    process.on('SIGTERM', shutdown);
-    process.on('SIGINT', shutdown);
+    });
 }

@@ -1,5 +1,6 @@
 import { createRouterClient } from '@orpc/server';
 import { afterEach, expect, mock, spyOn, test } from 'bun:test';
+import pino from 'pino';
 
 import type { Auth } from '@krak/auth';
 import { Prisma, type PrismaClient } from '@krak/prisma';
@@ -62,6 +63,7 @@ function client(role?: 'ADMIN' | 'USER') {
         {
             context: {
                 headers: new Headers(),
+                log: pino({ enabled: false }),
                 prisma: prisma as unknown as PrismaClient,
                 session: role ? ({ user: { role } } as AuthSession) : null,
                 auth: {} as Auth,

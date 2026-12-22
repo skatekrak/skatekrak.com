@@ -10,6 +10,7 @@ import { getSpotBoundsWhere } from '../../helpers/map-bounds';
 import { spotIndex } from '../../helpers/meilisearch';
 import { buildStat } from '../../helpers/stats';
 import { getVideoInformation } from '../../helpers/videos';
+import { errorFields } from '../../lib/logging';
 import { os, authed, loadProfile, loadSpot, verified } from '../base';
 import { type SpotWithAddedBy, formatPrismaSpot, formatPrismaMedia, formatPrismaClip, formatStat } from '../formatters';
 
@@ -77,7 +78,7 @@ export const createSpot = os.spots.create
                 location = geocoded;
             }
         } catch (error) {
-            console.error('Reverse geocoding failed:', error);
+            context.log.error(errorFields(error), 'Reverse geocoding failed');
         }
 
         // Map lowercase obstacle values to Prisma UPPERCASE enum
@@ -121,6 +122,11 @@ export const createSpot = os.spots.create
             return created;
         });
 
+        context.log.info(
+            { 'event.name': 'spot.created', 'spot.id': spot.id, 'profile.id': spot.addedById },
+            'Spot created',
+        );
+
         // Index the new spot in Meilisearch (fire-and-forget, don't block the response)
         spotIndex
             .addDocuments(
@@ -153,7 +159,7 @@ export const createSpot = os.spots.create
                 { primaryKey: 'objectID' },
             )
             .catch((err) => {
-                console.error('Failed to index spot in Meilisearch:', err);
+                context.log.error(errorFields(err), 'Failed to index spot in Meilisearch');
             });
 
         return formatPrismaSpot(spot);
@@ -308,5 +314,9 @@ export const addClipToSpot = os.spots.addClipToSpot
             return created;
         });
 
+        context.log.info(
+            { 'event.name': 'clip.created', 'clip.id': clip.id, 'spot.id': clip.spotId, 'profile.id': clip.addedById },
+            'Clip created',
+        );
         return formatPrismaClip(clip);
     });
