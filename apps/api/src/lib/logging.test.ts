@@ -1,13 +1,45 @@
 import { createPinoLogger } from '@bogeychan/elysia-logger';
 import { logs, SeverityNumber } from '@opentelemetry/api-logs';
 import { InMemoryLogRecordExporter, LoggerProvider, SimpleLogRecordProcessor } from '@opentelemetry/sdk-logs';
-import { expect, test } from 'bun:test';
+import { expect, spyOn, test } from 'bun:test';
 import { Elysia } from 'elysia';
 import { MeilisearchApiError } from 'meilisearch';
 import { setImmediate } from 'node:timers/promises';
 
+import { reverseGeocode } from '../helpers/geocoding';
 import { errorFields, logMediaChange, requestLogging, sessionFields } from './logging';
 import { otelLogStream } from './otelLogStream';
+
+test('logs only safe geocoding status fields and makes one request per lookup', async () => {
+    const request = spyOn(globalThis, 'fetch')
+        .mockRejectedValue(new Error('Unexpected extra geocoding request'))
+        .mockResolvedValueOnce(Response.json({ status: 'REQUEST_DENIED', error_message: 'private details' }))
+        .mockResolvedValueOnce(Response.json({ status: 'private details' }, { status: 403 }))
+        .mockResolvedValueOnce(Response.json({ status: 'ZERO_RESULTS', results: [] }))
+        .mockResolvedValueOnce(
+            Response.json({
+                status: 'OK',
+                results: [{ address_components: [{ long_name: 'Paris', types: ['locality'] }] }],
+            }),
+        );
+    try {
+        expect(await reverseGeocode(1, 2, 'private key').catch(errorFields)).toEqual({
+            'error.type': 'GeocodingError',
+            'error.code': 'REQUEST_DENIED',
+            'upstream.status': 200,
+        });
+        expect(await reverseGeocode(1, 2, 'private key').catch(errorFields)).toEqual({
+            'error.type': 'GeocodingError',
+            'error.code': 'INVALID_RESPONSE',
+            'upstream.status': 403,
+        });
+        expect(await reverseGeocode(1, 2, 'private key')).toBeNull();
+        expect(await reverseGeocode(1, 2, 'private key')).toMatchObject({ city: 'Paris' });
+        expect(request).toHaveBeenCalledTimes(4);
+    } finally {
+        request.mockRestore();
+    }
+});
 
 test('logs the Meilisearch rejection code and status without the response body', () => {
     const error = new MeilisearchApiError(new Response(null, { status: 403 }), {
