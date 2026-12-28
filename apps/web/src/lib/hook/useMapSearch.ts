@@ -1,8 +1,10 @@
+import { SpanKind } from '@opentelemetry/api';
 import { useQuery } from '@tanstack/react-query';
 
 import type { Country } from '@krak/contracts';
 
 import meilisearchClient, { SPOT_INDEX_UID, MAP_INDEX_UID, type SpotHit, type MapHit } from '@/lib/meilisearch';
+import { traceOperation } from '@/lib/tracing';
 import { orpc } from '@/server/orpc/client';
 
 import useDebounce from './useDebounce';
@@ -18,28 +20,35 @@ export function useCombinedSearch(query: string, hitsPerPage = 20) {
 
     const searchQuery = useQuery({
         queryKey: ['search-combined', debouncedQuery, hitsPerPage],
-        queryFn: async () => {
-            const response = await meilisearchClient.multiSearch({
-                federation: { limit: hitsPerPage },
-                queries: [
-                    {
-                        indexUid: SPOT_INDEX_UID,
-                        q: debouncedQuery,
-                    },
-                    {
-                        indexUid: MAP_INDEX_UID,
-                        q: debouncedQuery,
-                    },
-                ],
-            });
+        queryFn: () =>
+            traceOperation('map.search', SpanKind.INTERNAL, async (parent) => {
+                const response = await traceOperation(
+                    'meilisearch.multiSearch',
+                    SpanKind.CLIENT,
+                    () =>
+                        meilisearchClient.multiSearch({
+                            federation: { limit: hitsPerPage },
+                            queries: [
+                                {
+                                    indexUid: SPOT_INDEX_UID,
+                                    q: debouncedQuery,
+                                },
+                                {
+                                    indexUid: MAP_INDEX_UID,
+                                    q: debouncedQuery,
+                                },
+                            ],
+                        }),
+                    parent,
+                );
 
-            return response.hits.map(
-                (hit): SearchResultItem =>
-                    hit['_federation']?.indexUid === SPOT_INDEX_UID
-                        ? { kind: 'spot', data: hit as SpotHit }
-                        : { kind: 'map', data: hit as MapHit },
-            );
-        },
+                return response.hits.map(
+                    (hit): SearchResultItem =>
+                        hit['_federation']?.indexUid === SPOT_INDEX_UID
+                            ? { kind: 'spot', data: hit as SpotHit }
+                            : { kind: 'map', data: hit as MapHit },
+                );
+            }),
         enabled: debouncedQuery.length > 0,
     });
 

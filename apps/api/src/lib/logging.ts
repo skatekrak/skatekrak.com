@@ -1,3 +1,4 @@
+import { trace } from '@opentelemetry/api';
 import { ORPCError } from '@orpc/server';
 import { Elysia, StatusMap } from 'elysia';
 import { MeiliSearchApiError } from 'meilisearch';
@@ -49,13 +50,16 @@ export function logMediaChange(
 }
 
 export function requestLogging(logger: Logger, authRoutes: ReadonlySet<string>) {
-    const requestLogger = (request: Request, path: string, route: string) =>
-        logger.child({
+    const requestLogger = (request: Request, path: string, route: string) => {
+        // Only use registered routes. Auth paths can contain reset tokens.
+        const name = authRoutes.has(path) ? path : (route ?? 'unmatched');
+        trace.getActiveSpan()?.updateName(`${request.method} ${name}`).setAttribute('http.route', name);
+        return logger.child({
             'request.id': crypto.randomUUID(),
             'http.request.method': request.method,
-            // Only log registered routes. Auth paths can contain reset tokens.
-            'http.route': authRoutes.has(path) ? path : (route ?? 'unmatched'),
+            'http.route': name,
         });
+    };
 
     return new Elysia()
         .derive(({ request, path, route }) => ({

@@ -1,6 +1,7 @@
 import { createPinoLogger } from '@bogeychan/elysia-logger';
 import { cors } from '@elysiajs/cors';
 import { cron } from '@elysiajs/cron';
+import { trace } from '@opentelemetry/api';
 import { onError } from '@orpc/server';
 import { RPCHandler } from '@orpc/server/fetch';
 import { PrismaPg } from '@prisma/adapter-pg';
@@ -16,6 +17,7 @@ import { env } from './env';
 import { sendEmail } from './helpers/mail';
 import { errorFields, requestLogging, sessionFields } from './lib/logging';
 import { otelLogStream } from './lib/otelLogStream';
+import { traceRequest } from './lib/tracing';
 import { router } from './orpc/router';
 
 import type { AuthSession } from './orpc/base';
@@ -99,13 +101,17 @@ for (const { message, code } of Object.values(auth.$ERROR_CODES)) authErrorCodes
 const handler = new RPCHandler(router, {
     clientInterceptors: [
         ({ context, path, next }) => {
-            context.log.setBindings({ 'rpc.method': path.join('.') });
+            const method = path.join('.');
+            trace.getActiveSpan()?.updateName(method).setAttributes({ 'rpc.system': 'orpc', 'rpc.method': method });
+            context.log.setBindings({ 'rpc.method': method });
             return next();
         },
     ],
     interceptors: [
         onError((error, { context }) => {
-            context.log.setBindings(errorFields(error));
+            const fields = errorFields(error);
+            trace.getActiveSpan()?.setAttributes(fields);
+            context.log.setBindings(fields);
         }),
     ],
 });
@@ -113,6 +119,7 @@ const handler = new RPCHandler(router, {
 const authRoutes = new Set(Object.values(auth.api).map(({ path }) => `/api/auth${path}`));
 
 const app = new Elysia()
+    .wrap((next) => (env.OTEL_EXPORTER_OTLP_ENDPOINT ? traceRequest(next) : next))
     .use(requestLogging(logger, authRoutes))
     .use(
         cron({

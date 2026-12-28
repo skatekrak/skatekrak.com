@@ -9,6 +9,7 @@ import { processMediaFile } from '../../helpers/media-upload';
 import { spotIndex, mapIndex, buildMapDocument } from '../../helpers/meilisearch';
 import { buildStat, recomputeMediasStat, type Stat } from '../../helpers/stats';
 import { errorFields, logMediaChange } from '../../lib/logging';
+import { traceIndexWrite } from '../../lib/tracing';
 import { os, authed, admin } from '../base';
 import { deleteSpotRecord } from './admin.delete-spot';
 import { mergeSpotRecords } from './admin.merge';
@@ -489,7 +490,9 @@ export const updateSpotGeneralInfo = os.admin.spots.updateGeneralInfo
             data,
         });
 
-        spotIndex.updateDocuments([{ objectID: spot.id, name: spot.name }]).catch((err) => {
+        traceIndexWrite('spots.update', () =>
+            spotIndex.updateDocuments([{ objectID: spot.id, name: spot.name }]),
+        ).catch((err) => {
             context.log.error(errorFields(err), 'Failed to update spot in Meilisearch');
         });
 
@@ -606,7 +609,7 @@ export const mergeSpots = os.admin.spots.merge
 
         await context.prisma.$transaction((tx) => mergeSpotRecords(tx, { sourceSpotId, targetSpotId }));
 
-        spotIndex.deleteDocument(sourceSpotId).catch((err) => {
+        traceIndexWrite('spots.delete', () => spotIndex.deleteDocument(sourceSpotId)).catch((err) => {
             context.log.error(errorFields(err), 'Failed to delete merged spot from Meilisearch');
         });
 
@@ -623,7 +626,7 @@ export const deleteSpot = os.admin.spots.delete
     .handler(async ({ context, input }) => {
         await context.prisma.$transaction((tx) => deleteSpotRecord(tx, { spotId: input.id }));
 
-        spotIndex.deleteDocument(input.id).catch((err) => {
+        traceIndexWrite('spots.delete', () => spotIndex.deleteDocument(input.id)).catch((err) => {
             context.log.error(errorFields(err), 'Failed to delete spot from Meilisearch');
         });
 
@@ -998,9 +1001,11 @@ export const createAdminMap = os.admin.maps.create
         });
 
         // Index the new map in Meilisearch (fire-and-forget, don't block the response)
-        mapIndex.addDocuments([buildMapDocument(map)], { primaryKey: 'id' }).catch((err) => {
-            context.log.error(errorFields(err), 'Failed to index map in Meilisearch');
-        });
+        traceIndexWrite('maps.add', () => mapIndex.addDocuments([buildMapDocument(map)], { primaryKey: 'id' })).catch(
+            (err) => {
+                context.log.error(errorFields(err), 'Failed to index map in Meilisearch');
+            },
+        );
 
         return map;
     });
@@ -1026,7 +1031,9 @@ export const updateAdminMap = os.admin.maps.update
         });
 
         // Keep the Meilisearch document in sync (fire-and-forget)
-        mapIndex.addDocuments([buildMapDocument(map)], { primaryKey: 'id' }).catch((err) => {
+        traceIndexWrite('maps.update', () =>
+            mapIndex.addDocuments([buildMapDocument(map)], { primaryKey: 'id' }),
+        ).catch((err) => {
             context.log.error(errorFields(err), 'Failed to update map in Meilisearch');
         });
 
@@ -1072,7 +1079,7 @@ export const deleteAdminMap = os.admin.maps.delete
         await context.prisma.map.delete({ where: { id: input.id } });
 
         // Remove the Meilisearch document (fire-and-forget)
-        mapIndex.deleteDocument(input.id).catch((err) => {
+        traceIndexWrite('maps.delete', () => mapIndex.deleteDocument(input.id)).catch((err) => {
             context.log.error(errorFields(err), 'Failed to delete map from Meilisearch');
         });
 
