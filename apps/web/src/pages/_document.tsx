@@ -1,8 +1,10 @@
 import { Html, Head, Main, NextScript } from 'next/document';
 import React from 'react';
 
+import { traceRate } from '@/server/traceRate';
+
 const MyDocument = () => (
-    <Html lang="en">
+    <Html lang="en" data-trace-rate={process.env.OTEL_EXPORTER_OTLP_ENDPOINT ? traceRate() : undefined}>
         <Head>
             <link rel="preload" href="/fonts/roboto-regular-webfont.woff2" as="font" type="font/woff2" crossOrigin="" />
             <link rel="preload" href="/fonts/roboto-bold-webfont.woff2" as="font" type="font/woff2" crossOrigin="" />

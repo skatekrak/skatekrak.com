@@ -1,11 +1,10 @@
 import { createClient } from '@krak/auth/client';
 
-const apiUrl =
-    typeof window === 'undefined'
-        ? (process.env.KRAK_API_URL ?? process.env.NEXT_PUBLIC_KRAK_API_URL)
-        : process.env.NEXT_PUBLIC_KRAK_API_URL;
+import { apiUrl, fetchApi } from './tracing';
 
-const authClient = createClient(apiUrl);
+const authClient = createClient(apiUrl, {
+    customFetchImpl: (input, init) => fetchApi(new Request(input, init), {}, 'auth.request'),
+});
 
 export const { signIn, signUp, signOut, useSession, requestPasswordReset, resetPassword, sendVerificationEmail } =
     authClient;

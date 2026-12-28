@@ -13,8 +13,6 @@ if (!env.OTEL_EXPORTER_OTLP_ENDPOINT) {
     const { OTLPLogExporter } = await import('@opentelemetry/exporter-logs-otlp-proto');
     const { PeriodicExportingMetricReader } = await import('@opentelemetry/sdk-metrics');
     const { BatchLogRecordProcessor } = await import('@opentelemetry/sdk-logs');
-    const { HttpInstrumentation } = await import('@opentelemetry/instrumentation-http');
-    const { UndiciInstrumentation } = await import('@opentelemetry/instrumentation-undici');
     const { PrismaInstrumentation } = await import('@prisma/instrumentation');
 
     const endpoint = env.OTEL_EXPORTER_OTLP_ENDPOINT.replace(/\/+$/, '');
@@ -27,9 +25,23 @@ if (!env.OTEL_EXPORTER_OTLP_ENDPOINT) {
         'deployment.environment': env.OTEL_ENVIRONMENT, // SigNoz's Deployment Environment quick filter
     });
 
+    const exporter = new OTLPTraceExporter({ url: `${endpoint}/v1/traces` });
     const sdk = new NodeSDK({
         resource,
-        traceExporter: new OTLPTraceExporter({ url: `${endpoint}/v1/traces` }),
+        traceExporter: {
+            export(spans, done) {
+                // Prisma query text and SDK exceptions can contain user input.
+                for (const span of spans) {
+                    delete span.attributes['db.query.text'];
+                    delete span.attributes['db.statement'];
+                    delete span.attributes['db.query.parameters'];
+                    delete span.status.message;
+                    span.events.length = 0;
+                }
+                exporter.export(spans, done);
+            },
+            shutdown: () => exporter.shutdown(),
+        },
         metricReaders: [
             new PeriodicExportingMetricReader({
                 exporter: new OTLPMetricExporter({ url: `${endpoint}/v1/metrics` }),
@@ -37,7 +49,8 @@ if (!env.OTEL_EXPORTER_OTLP_ENDPOINT) {
             }),
         ],
         logRecordProcessors: [new BatchLogRecordProcessor(new OTLPLogExporter({ url: `${endpoint}/v1/logs` }))],
-        instrumentations: [new HttpInstrumentation(), new UndiciInstrumentation(), new PrismaInstrumentation()],
+        // Bun uses native HTTP. Instrument the owned clients explicitly so third parties never receive trace headers.
+        instrumentations: [new PrismaInstrumentation()],
     });
 
     try {

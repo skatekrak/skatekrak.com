@@ -11,6 +11,7 @@ import { spotIndex } from '../../helpers/meilisearch';
 import { buildStat } from '../../helpers/stats';
 import { getVideoInformation } from '../../helpers/videos';
 import { errorFields } from '../../lib/logging';
+import { traceIndexWrite } from '../../lib/tracing';
 import { os, authed, loadProfile, loadSpot, verified } from '../base';
 import { type SpotWithAddedBy, formatPrismaSpot, formatPrismaMedia, formatPrismaClip, formatStat } from '../formatters';
 
@@ -128,8 +129,8 @@ export const createSpot = os.spots.create
         );
 
         // Index the new spot in Meilisearch (fire-and-forget, don't block the response)
-        spotIndex
-            .addDocuments(
+        traceIndexWrite('spots.add', () =>
+            spotIndex.addDocuments(
                 [
                     {
                         objectID: spot.id,
@@ -157,10 +158,10 @@ export const createSpot = os.spots.create
                     },
                 ],
                 { primaryKey: 'objectID' },
-            )
-            .catch((err) => {
-                context.log.error(errorFields(err), 'Failed to index spot in Meilisearch');
-            });
+            ),
+        ).catch((err) => {
+            context.log.error(errorFields(err), 'Failed to index spot in Meilisearch');
+        });
 
         return formatPrismaSpot(spot);
     });
