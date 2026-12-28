@@ -3,10 +3,26 @@ import { logs, SeverityNumber } from '@opentelemetry/api-logs';
 import { InMemoryLogRecordExporter, LoggerProvider, SimpleLogRecordProcessor } from '@opentelemetry/sdk-logs';
 import { expect, test } from 'bun:test';
 import { Elysia } from 'elysia';
+import { MeiliSearchApiError } from 'meilisearch';
 import { setImmediate } from 'node:timers/promises';
 
-import { logMediaChange, requestLogging, sessionFields } from './logging';
+import { errorFields, logMediaChange, requestLogging, sessionFields } from './logging';
 import { otelLogStream } from './otelLogStream';
+
+test('logs the Meilisearch rejection code and status without the response body', () => {
+    const error = new MeiliSearchApiError(new Response(null, { status: 403 }), {
+        code: 'invalid_api_key',
+        type: 'auth',
+        message: 'private details',
+        link: 'private URL',
+    });
+
+    expect(errorFields(error)).toEqual({
+        'error.type': 'MeiliSearchApiError',
+        'error.code': 'invalid_api_key',
+        'upstream.status': 403,
+    });
+});
 
 test('exports the actual response status and a readable body without raw request or error data', async () => {
     const exporter = new InMemoryLogRecordExporter();
