@@ -14,6 +14,26 @@ type GeocodingResponse = {
     status: string;
 };
 
+const failureCodes = new Set([
+    'OVER_DAILY_LIMIT',
+    'OVER_QUERY_LIMIT',
+    'REQUEST_DENIED',
+    'INVALID_REQUEST',
+    'UNKNOWN_ERROR',
+]);
+
+export class GeocodingError extends Error {
+    readonly code: string;
+
+    constructor(
+        readonly httpStatus: number,
+        status?: string,
+    ) {
+        super('Reverse geocoding failed');
+        this.code = status && failureCodes.has(status) ? status : 'INVALID_RESPONSE';
+    }
+}
+
 export type SpotLocation = {
     streetNumber: string | null;
     streetName: string | null;
@@ -37,22 +57,15 @@ export async function reverseGeocode(
 ): Promise<SpotLocation | null> {
     const url = `https://maps.googleapis.com/maps/api/geocode/json?latlng=${latitude},${longitude}&key=${apiKey}&language=en`;
     const response = await fetch(url);
-    const data = (await response.json()) as GeocodingResponse;
-
-    if (data.status === 'ZERO_RESULTS') {
+    const data = (await response.json().catch(() => null)) as GeocodingResponse | null;
+    if (response.ok && data?.status === 'ZERO_RESULTS') {
         return null;
     }
 
-    if (data.status !== 'OK' || data.results.length === 0) {
-        throw new Error(`Geocoding failed with status: ${data.status}`);
+    const components = data?.results?.[0]?.address_components;
+    if (!response.ok || data?.status !== 'OK' || !Array.isArray(components)) {
+        throw new GeocodingError(response.status, data?.status);
     }
-
-    const result = data.results[0];
-    if (!result) {
-        return null;
-    }
-
-    const components = result.address_components;
 
     return {
         streetNumber: findComponent(components, 'street_number'),

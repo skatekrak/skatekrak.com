@@ -6,10 +6,20 @@ import { createHash } from 'node:crypto';
 
 import type { Media } from '@krak/prisma';
 
+import { GeocodingError } from '../helpers/geocoding';
+
 import type { Logger } from 'pino';
 
 export function errorFields(error: unknown) {
     // Exception messages and stacks can contain request inputs, URLs and credentials.
+    if (error instanceof GeocodingError) {
+        return {
+            'error.type': 'GeocodingError',
+            'error.code': error.code,
+            'upstream.status': error.httpStatus,
+        };
+    }
+
     if (error instanceof MeilisearchApiError) {
         return {
             'error.type': error.name,

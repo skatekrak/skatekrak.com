@@ -77,6 +77,8 @@ export const createSpot = os.spots.create
             const geocoded = await reverseGeocode(input.latitude, input.longitude, env.GOOGLE_KEY);
             if (geocoded) {
                 location = geocoded;
+            } else {
+                context.log.warn({ 'error.code': 'ZERO_RESULTS' }, 'Reverse geocoding returned no address');
             }
         } catch (error) {
             context.log.error(errorFields(error), 'Reverse geocoding failed');
