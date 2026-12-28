@@ -3,14 +3,14 @@ import { logs, SeverityNumber } from '@opentelemetry/api-logs';
 import { InMemoryLogRecordExporter, LoggerProvider, SimpleLogRecordProcessor } from '@opentelemetry/sdk-logs';
 import { expect, test } from 'bun:test';
 import { Elysia } from 'elysia';
-import { MeiliSearchApiError } from 'meilisearch';
+import { MeilisearchApiError } from 'meilisearch';
 import { setImmediate } from 'node:timers/promises';
 
 import { errorFields, logMediaChange, requestLogging, sessionFields } from './logging';
 import { otelLogStream } from './otelLogStream';
 
 test('logs the Meilisearch rejection code and status without the response body', () => {
-    const error = new MeiliSearchApiError(new Response(null, { status: 403 }), {
+    const error = new MeilisearchApiError(new Response(null, { status: 403 }), {
         code: 'invalid_api_key',
         type: 'auth',
         message: 'private details',
@@ -18,7 +18,7 @@ test('logs the Meilisearch rejection code and status without the response body',
     });
 
     expect(errorFields(error)).toEqual({
-        'error.type': 'MeiliSearchApiError',
+        'error.type': 'MeilisearchApiError',
         'error.code': 'invalid_api_key',
         'upstream.status': 403,
     });
