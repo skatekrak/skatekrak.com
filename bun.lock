@@ -46,7 +46,7 @@
         "elysia": "^1.4.25",
         "form-data": "^4.0.5",
         "mailgun.js": "^12.7.0",
-        "meilisearch": "^0.55.0",
+        "meilisearch": "^0.64.2",
         "pino": "^10.3.1",
         "sharp": "^0.34.5",
         "zod": "^4.3.6",
@@ -128,7 +128,7 @@
         "geojson": "^0.5.0",
         "lucide-react": "^1.30.0",
         "maplibre-gl": "^5.23.0",
-        "meilisearch": "^0.55.0",
+        "meilisearch": "^0.64.2",
         "next": "^16.1.6",
         "nuqs": "^2.8.9",
         "pmtiles": "4.5.0",
@@ -198,7 +198,7 @@
         "@krak/utils": "workspace:*",
         "@prisma/adapter-pg": "^7.4.1",
         "@t3-oss/env-core": "^0.11.1",
-        "meilisearch": "^0.55.0",
+        "meilisearch": "^0.64.2",
         "mongodb": "^6.8.1",
         "p-queue": "^9.3.3",
         "zod": "^4.3.6",
@@ -1747,7 +1747,7 @@
 
     "media-tracks": ["media-tracks@0.3.5", "", {}, "sha512-l54rkKXlLBt3ob3zOLWHcnjvwUmX5bNEZ70igyapOZZC9imzqBmq1oz8p2roiV04KhjblFIi2hetLPF1oYVLRA=="],
 
-    "meilisearch": ["meilisearch@0.55.0", "", {}, "sha512-qSMeiezfDgIqciIeYzh5E4pXDZZD7CtHeWDCs43kN3trLgl5FtfmBAIkljL3huFaOx08feYtC8FfIFUpVwq6rg=="],
+    "meilisearch": ["meilisearch@0.64.2", "", {}, "sha512-LjHDaLUvfUQrjF9ESprXDKKH7gBZ5JoRM4bHLYV/PWbymHMi33NvLNnLhg6mWrKvvZRi3yTxUzKTCXX71mWt/g=="],
 
     "memoirist": ["memoirist@0.4.0", "", {}, "sha512-zxTgA0mSYELa66DimuNQDvyLq36AwDlTuVRbnQtB+VuTcKWm5Qc4z3WkSpgsFWHNhexqkIooqpv4hdcqrX5Nmg=="],
 

@@ -12,10 +12,11 @@ services:
             - 5433:5432
 
     meilisearch:
-        image: getmeili/meilisearch:v1.49
+        image: getmeili/meilisearch:v1.60.2
         environment:
             MEILI_MASTER_KEY: masterKey
             MEILI_ENV: development
+            MEILI_UPGRADE_DB: 'true'
         volumes:
             - meilisearch-data:/meili_data
         ports:

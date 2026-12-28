@@ -151,7 +151,7 @@ Use `import type { ... }` for type-only imports. Enforced by TypeScript's `isola
 
 - **Docker Compose** for local dev: `api`, `postgres`, `meilisearch` services.
     - PostgreSQL 17 on port 5433 (credentials: `krak`/`krak`, db: `krak`)
-    - Meilisearch v1.13 on port 7700
+    - Meilisearch v1.60.2 on port 7700. Back up existing volumes before starting a newer image; local Compose upgrades the database in place.
 - **Secrets:** managed by fnox with age encryption. Each app has a `fnox.toml`.
     - Run `mise run setup:fnox` to generate your age key (first-time only)
     - Add `export FNOX_AGE_KEY=$(grep "AGE-SECRET-KEY" ~/.config/fnox/age.txt)` to `~/.zshrc`

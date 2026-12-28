@@ -1,7 +1,7 @@
 import { trace } from '@opentelemetry/api';
 import { ORPCError } from '@orpc/server';
 import { Elysia, StatusMap } from 'elysia';
-import { MeiliSearchApiError } from 'meilisearch';
+import { MeilisearchApiError } from 'meilisearch';
 import { createHash } from 'node:crypto';
 
 import type { Media } from '@krak/prisma';
@@ -10,7 +10,7 @@ import type { Logger } from 'pino';
 
 export function errorFields(error: unknown) {
     // Exception messages and stacks can contain request inputs, URLs and credentials.
-    if (error instanceof MeiliSearchApiError) {
+    if (error instanceof MeilisearchApiError) {
         return {
             'error.type': error.name,
             'error.code': error.cause?.code,
